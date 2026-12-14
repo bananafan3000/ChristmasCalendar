@@ -6,7 +6,7 @@ description: Christmas advent calendar - one gift per day, December 1-25.
 commands:
   christmas:
     description: Open the Christmas calendar
-    usage: /christmas calendar [set <1-25>]
+    usage: /christmas calendar [set|get <1-25> | reset [player]]
 permissions:
   christmascalendar.admin:
     description: Set the gifts for each day

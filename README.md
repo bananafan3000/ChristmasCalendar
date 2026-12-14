@@ -10,6 +10,8 @@ A small Paper plugin (Minecraft 1.21.11) that adds a Christmas advent calendar: 
   - Collected days: lime glass pane. Missed days: gray glass pane (missed gifts can't be claimed later).
   - Each day can be claimed once per player. A day without a gift shows a message.
 - `/christmas calendar set <1-25>` (permission `christmascalendar.admin`, default: op) opens a chest. Put the gifts for that day in it and close it to save.
+- `/christmas calendar get <1-25>` (admin) gives you the gift of any day, without marking it as collected.
+- `/christmas calendar reset [player]` (admin) clears who collected which day, for everyone or one player. Gifts are kept.
 - The calendar closes after December 25.
 
 ## What it touches

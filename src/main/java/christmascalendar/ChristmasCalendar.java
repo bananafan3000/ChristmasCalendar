@@ -7,6 +7,7 @@ import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
+import org.bukkit.OfflinePlayer;
 import org.bukkit.Sound;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
@@ -93,33 +94,75 @@ public final class ChristmasCalendar extends JavaPlugin implements Listener, Tab
             player.openInventory(new CalendarHolder(player).getInventory());
             return true;
         }
-        if (args[1].equalsIgnoreCase("set")) {
-            if (!player.hasPermission("christmascalendar.admin")) {
-                player.sendMessage(Component.text("You don't have permission to do that.", NamedTextColor.RED));
-                return true;
-            }
-            int day;
-            try {
-                day = args.length == 3 ? Integer.parseInt(args[2]) : -1;
-            } catch (NumberFormatException e) {
-                day = -1;
-            }
-            if (day < 1 || day > LAST_DAY) {
-                player.sendMessage(Component.text("Usage: /christmas calendar set <1-25>", NamedTextColor.RED));
-                return true;
-            }
-            player.openInventory(new EditHolder(day).getInventory());
+        String sub = args[1].toLowerCase();
+        if (!List.of("set", "get", "reset").contains(sub)) {
+            player.sendMessage(Component.text("Usage: /christmas calendar", NamedTextColor.RED));
             return true;
         }
-        player.sendMessage(Component.text("Usage: /christmas calendar", NamedTextColor.RED));
+        if (!player.hasPermission("christmascalendar.admin")) {
+            player.sendMessage(Component.text("You don't have permission to do that.", NamedTextColor.RED));
+            return true;
+        }
+
+        if (sub.equals("reset")) {
+            if (args.length == 2) {
+                for (String key : claims.getKeys(false)) claims.set(key, null);
+                save(claims, claimsFile);
+                player.sendMessage(Component.text("Reset the calendar for all players.", NamedTextColor.GREEN));
+            } else {
+                OfflinePlayer target = Bukkit.getOfflinePlayerIfCached(args[2]);
+                if (target == null) {
+                    player.sendMessage(Component.text("Unknown player: " + args[2], NamedTextColor.RED));
+                    return true;
+                }
+                claims.set(target.getUniqueId().toString(), null);
+                save(claims, claimsFile);
+                player.sendMessage(Component.text("Reset the calendar for " + args[2] + ".", NamedTextColor.GREEN));
+            }
+            return true;
+        }
+
+        int day;
+        try {
+            day = args.length == 3 ? Integer.parseInt(args[2]) : -1;
+        } catch (NumberFormatException e) {
+            day = -1;
+        }
+        if (day < 1 || day > LAST_DAY) {
+            player.sendMessage(Component.text("Usage: /christmas calendar " + sub + " <1-25>", NamedTextColor.RED));
+            return true;
+        }
+        if (sub.equals("set")) {
+            player.openInventory(new EditHolder(day).getInventory());
+        } else {
+            List<ItemStack> list = giftsFor(day);
+            if (list.isEmpty()) {
+                player.sendMessage(Component.text("Day " + day + " has no gift.", NamedTextColor.YELLOW));
+            } else {
+                giveGifts(player, list);
+                player.sendMessage(Component.text("Gave you the gift for day " + day + ".", NamedTextColor.GREEN));
+            }
+        }
         return true;
+    }
+
+    private void giveGifts(Player player, List<ItemStack> list) {
+        for (ItemStack gift : list) {
+            // Items that don't fit are dropped at the player's feet instead of being lost.
+            player.getInventory().addItem(gift.clone()).values()
+                    .forEach(left -> player.getWorld().dropItemNaturally(player.getLocation(), left));
+        }
+        player.playSound(player.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1f, 1f);
     }
 
     @Override
     public List<String> onTabComplete(@NotNull CommandSender sender, @NotNull Command cmd, @NotNull String label, String[] args) {
         if (args.length == 1) return List.of("calendar");
-        if (args.length == 2 && sender.hasPermission("christmascalendar.admin")) return List.of("set");
-        if (args.length == 3 && args[1].equalsIgnoreCase("set")) {
+        if (args.length == 2 && sender.hasPermission("christmascalendar.admin")) return List.of("set", "get", "reset");
+        if (args.length == 3 && args[1].equalsIgnoreCase("reset")) {
+            return Bukkit.getOnlinePlayers().stream().map(Player::getName).toList();
+        }
+        if (args.length == 3 && (args[1].equalsIgnoreCase("set") || args[1].equalsIgnoreCase("get"))) {
             List<String> days = new ArrayList<>();
             for (int i = 1; i <= LAST_DAY; i++) days.add(String.valueOf(i));
             return days;
@@ -258,12 +301,7 @@ public final class ChristmasCalendar extends JavaPlugin implements Listener, Tab
         claims.set(player.getUniqueId().toString(), claimed);
         save(claims, claimsFile);
 
-        for (ItemStack gift : list) {
-            // Items that don't fit are dropped at the player's feet instead of being lost.
-            player.getInventory().addItem(gift.clone()).values()
-                    .forEach(left -> player.getWorld().dropItemNaturally(player.getLocation(), left));
-        }
-        player.playSound(player.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1f, 1f);
+        giveGifts(player, list);
         player.sendMessage(Component.text("You opened your gift for day " + day + "!", NamedTextColor.GREEN));
         // Reopen next tick: opening an inventory inside a click event is unsafe.
         Bukkit.getScheduler().runTask(this, () -> player.openInventory(new CalendarHolder(player).getInventory()));
