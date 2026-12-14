@@ -1,0 +1,13 @@
+name: ChristmasCalendar
+version: '${project.version}'
+main: christmascalendar.ChristmasCalendar
+api-version: '1.21'
+description: Christmas advent calendar - one gift per day, December 1-25.
+commands:
+  christmas:
+    description: Open the Christmas calendar
+    usage: /christmas calendar [set <1-25>]
+permissions:
+  christmascalendar.admin:
+    description: Set the gifts for each day
+    default: op
